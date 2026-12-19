@@ -117,7 +117,7 @@ pub fn extract_zip(archive: &Path, dest: &Path, job: &crate::jobs::Job) -> Resul
     let mut zip = zip::ZipArchive::new(File::open(archive)?)?;
     for i in 0..zip.len() {
         let e = zip.by_index(i)?;
-        safe_relative(e.name().trim_end_matches('/'))?;
+        safe_relative(e.name()?.trim_end_matches('/'))?;
         if e.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
             bail!("Linked archive entry");
         }
@@ -127,7 +127,7 @@ pub fn extract_zip(archive: &Path, dest: &Path, job: &crate::jobs::Job) -> Resul
     for i in 0..n {
         job.check()?;
         let mut e = zip.by_index(i)?;
-        let target = dest.join(e.name());
+        let target = dest.join(&*e.name()?);
         if e.is_dir() {
             fs::create_dir_all(&target)?
         } else {
@@ -162,15 +162,16 @@ pub fn verify_source(p: &Path, name: &str, sha: &str) -> Result<()> {
     let mut cargo = false;
     for i in 0..zip.len() {
         let mut e = zip.by_index(i)?;
-        if !e.name().starts_with(&prefix) && !e.name().starts_with(&renamed_prefix) {
+        let entry_name = e.name()?.into_owned();
+        if !entry_name.starts_with(&prefix) && !entry_name.starts_with(&renamed_prefix) {
             bail!("Source has an unexpected root");
         }
-        safe_relative(e.name().trim_end_matches('/'))?;
+        safe_relative(entry_name.trim_end_matches('/'))?;
         if e.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000) {
             bail!("Linked source entry");
         }
-        if e.name() == format!("{prefix}Cargo.toml")
-            || e.name() == format!("{renamed_prefix}Cargo.toml")
+        if entry_name == format!("{prefix}Cargo.toml")
+            || entry_name == format!("{renamed_prefix}Cargo.toml")
         {
             cargo = true;
         }
